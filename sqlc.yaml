@@ -1,0 +1,19 @@
+version: "2"
+sql:
+  - schema: "migrations" # Point to your .sql migration files
+    queries: "internal/database/queries" # Where you write SQL queries
+    engine: "postgresql"
+    gen:
+      go:
+        package: "database"
+        out: "internal/database" # Where generated Go code goes
+        sql_package: "pgx/v5"    # The driver
+        
+        # PRO TIP: Map Postgres types to standard Go libraries
+        overrides:
+          - db_type: "uuid"
+            go_type: "github.com/google/uuid.UUID"
+          - db_type: "timestamptz"
+            go_type: "time.Time"
+          - db_type: "timestamp"
+            go_type: "time.Time"

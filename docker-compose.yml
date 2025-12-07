@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: orchestrator_db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: orchestrator
+      POSTGRES_PASSWORD: orchestrator_pass
+      POSTGRES_DB: orchestrator
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    ports:
+      - "5432:5432"
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orchestrator -d orchestrator"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+
+  redis:
+    image: redis:7-alpine
+    container_name: orchestrator_redis
+    restart: unless-stopped
+
+    ports:
+      - "6379:6379"
+
+
+volumes:
+  postgres_data:

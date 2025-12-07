@@ -1,0 +1,59 @@
+# Go + Rust .gitignore
+
+# -----------------------
+# Go
+# -----------------------
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.pem
+# Build output
+/bin/
+*/bin/
+.env
+*/.env
+# Dependency directories
+/vendor/
+
+# Coverage / test profiles
+coverage.out
+*.coverprofile
+
+# GoLand / IDE runtimes (optional)
+.idea/
+.vscode/
+
+# -----------------------
+# Rust
+# -----------------------
+# Build directory
+/target/
+
+# Compiled library files
+*.rlib
+*.rmeta
+*.dSYM
+
+# Backup/edit files
+**/*.rs.bk
+
+# Cargo debug/lock: keep Cargo.lock for apps; if this repo is a library you may want to ignore it.
+# (Do not blindly ignore Cargo.lock for application projects.)
+# Cargo.lock
+
+# -----------------------
+# Common
+# -----------------------
+# Editor swap / temp files
+*~
+*.swp
+*.swo
+
+# macOS, Windows
+.DS_Store
+Thumbs.db
