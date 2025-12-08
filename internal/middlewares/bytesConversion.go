@@ -5,17 +5,22 @@ import (
 	"context"
 	"io"
 	"net/http"
+
+	internal_routes "github.com/Jaixxer/orchestrator/internal/api"
 )
 
-type ctxKey string
+type ctxKey int
 
-const BodyKey ctxKey = "raw_body"
+const (
+	BodyKey ctxKey = iota
+	RequestIDKey
+)
 
 func BytesConversion(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			http.Error(w, "Invalid Body", http.StatusBadRequest)
+			internal_routes.RespondError(w, 400, "Error reading the body")
 			return
 		}
 

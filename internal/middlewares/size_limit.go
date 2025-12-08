@@ -3,7 +3,10 @@ package middleware
 import (
 	"bytes"
 	"io"
+	"log/slog"
 	"net/http"
+
+	internal_routes "github.com/Jaixxer/orchestrator/internal/api"
 )
 
 func SizeLimitMiddleware(next http.Handler) http.Handler {
@@ -11,11 +14,13 @@ func SizeLimitMiddleware(next http.Handler) http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, 25*1024*1024)
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			http.Error(w, "Payload too large", http.StatusRequestEntityTooLarge)
+			slog.Error("Request body too large")
+			internal_routes.RespondError(w, 413, "Request body too large")
 			return
 		}
 		if len(body) == 0 {
-			http.Error(w, "Empty Body", 400)
+			slog.Error("Empty request body")
+			internal_routes.RespondError(w, 400, "Empty request body")
 			return
 		}
 

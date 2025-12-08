@@ -1,11 +1,13 @@
 package middleware
 
 import (
+	"log/slog"
 	"net"
 	"net/http"
 	"sync"
 	"time"
 
+	internal_routes "github.com/Jaixxer/orchestrator/internal/api"
 	"golang.org/x/time/rate"
 )
 
@@ -29,12 +31,14 @@ func RateLimitMiddleware(next http.Handler) http.Handler {
 			}
 			mux.Unlock()
 		}
+
 	}()
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
+			slog.Error("Port Split Error")
+			internal_routes.RespondError(w, 500, "Internal Server Error")
 			return
 		}
 		mux.Lock()
@@ -45,8 +49,7 @@ func RateLimitMiddleware(next http.Handler) http.Handler {
 
 		if !clients[ip].limiter.Allow() {
 			mux.Unlock()
-
-			w.WriteHeader(http.StatusInternalServerError)
+			internal_routes.RespondError(w, 429, "Too many requests!")
 			return
 		}
 		mux.Unlock()

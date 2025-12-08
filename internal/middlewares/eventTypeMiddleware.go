@@ -1,18 +1,22 @@
 package middleware
 
-import "net/http"
+import (
+	"net/http"
+
+	internal_routes "github.com/Jaixxer/orchestrator/internal/api"
+)
 
 func EventTypeMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		eventHeader := r.Header.Get("X-Github-Event")
 
 		if eventHeader == "" {
-			http.Error(w, "Invalid Event Header", http.StatusBadRequest)
+			internal_routes.RespondError(w, 400, "Event type not found!")
 			return
 		}
 
 		if eventHeader != "push" && eventHeader != "ping" {
-			http.Error(w, "Event Type Not Supported", http.StatusBadRequest)
+			internal_routes.RespondError(w, 400, "Unsupported event type!")
 			return
 		}
 

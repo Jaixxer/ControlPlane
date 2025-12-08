@@ -1,6 +1,7 @@
 package job
 
 import (
+	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -26,4 +27,30 @@ func CreateJwt(username string, jwtSecret string) (string, error) {
 		return "", err
 	}
 	return signedToken, nil
+}
+
+func ParseJwt(tokenString string) (jwt.MapClaims, error) {
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		return []byte(os.Getenv("jwt-secret")), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !token.Valid {
+		return nil, jwt.ErrTokenInvalidClaims
+	}
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return nil, jwt.ErrTokenInvalidClaims
+	}
+	return claims, nil
+
+}
+
+func CompareHash(userPassword string, hashPassword string) error {
+	err := bcrypt.CompareHashAndPassword([]byte(userPassword), []byte(hashPassword))
+	if err != nil {
+		return err
+	}
+	return nil
 }
