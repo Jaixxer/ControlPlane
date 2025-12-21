@@ -1,4 +1,4 @@
-package job
+package utils
 
 import (
 	"os"
@@ -16,9 +16,10 @@ func HashPassword(password string) (string, error) {
 	return string(hash), nil
 }
 
-func CreateJwt(username string, jwtSecret string) (string, error) {
+func CreateJwt(uuid string, username string, jwtSecret string) (string, error) {
 	claims := jwt.MapClaims{
 		"username": username,
+		"uuid":     uuid,
 		"exp":      time.Now().Add(time.Hour * 24).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -30,8 +31,8 @@ func CreateJwt(username string, jwtSecret string) (string, error) {
 }
 
 func ParseJwt(tokenString string) (jwt.MapClaims, error) {
-	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		return []byte(os.Getenv("jwt-secret")), nil
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) {
+		return []byte(os.Getenv("jwt_secret")), nil
 	})
 	if err != nil {
 		return nil, err

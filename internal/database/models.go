@@ -39,9 +39,12 @@ type Project struct {
 }
 
 type User struct {
-	ID           uuid.UUID
-	Username     string
-	PasswordHash string
-	CreatedAt    pgtype.Timestamp
-	UpdatedAt    pgtype.Timestamp
+	ID             uuid.UUID
+	Username       string
+	PasswordHash   string
+	CreatedAt      pgtype.Timestamp
+	UpdatedAt      pgtype.Timestamp
+	GithubID       pgtype.Text
+	GithubLogin    pgtype.Text
+	InstallationID pgtype.Text
 }

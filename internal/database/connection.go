@@ -24,7 +24,7 @@ func Close(conn *pgxpool.Pool) (bool, error) {
 	return true, nil
 }
 
-func RedisConnect(redisUrl string, port string) *redis.Client {
+func RedisConnect(redisUrl string, port string) (*redis.Client, error) {
 	ctx := context.Background()
 	rdb := redis.NewClient(&redis.Options{
 		Addr:       redisUrl + ":" + port,
@@ -33,8 +33,9 @@ func RedisConnect(redisUrl string, port string) *redis.Client {
 	pingResult := rdb.Ping(ctx)
 	if pingResult.Err() != nil {
 		slog.Error("Redis connection error:", "error", pingResult.Err())
+		return nil, pingResult.Err()
 	}
-	return rdb
+	return rdb, nil
 }
 
 func RedisClose(rdb *redis.Client) (bool, error) {

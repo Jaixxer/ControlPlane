@@ -1,4 +1,4 @@
-package internal_routes
+package service
 
 import (
 	"context"
@@ -6,35 +6,34 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/Jaixxer/orchestrator/internal/job"
+	"github.com/Jaixxer/orchestrator/internal/repository"
+	"github.com/Jaixxer/orchestrator/internal/utils"
 	"github.com/jackc/pgx/v5"
 )
 
 type AuthServices struct {
-	queries *job.DatabaseService
-	logger  *slog.Logger
+	queries *repository.DatabaseService
 }
 
-func NewService(queries *job.DatabaseService, logger *slog.Logger) *AuthServices {
+func AuthNewService(queries *repository.DatabaseService) *AuthServices {
 	return &AuthServices{
 		queries: queries,
-		logger:  logger,
 	}
 }
 
 func (s *AuthServices) Signup(ctx context.Context, username string, password string) (string, error) {
 
-	hashPassword, err := job.HashPassword(password)
+	hashPassword, err := utils.HashPassword(password)
 	if err != nil {
-		s.logger.Error("Error hashing password", slog.Any("error", err))
+		slog.Error("Error hashing password", slog.Any("error", err))
 		return "", errors.New("Unexpected error occured")
 	}
-	_, err = s.queries.CreateUser(ctx, username, hashPassword)
+	user, err := s.queries.CreateUser(ctx, username, hashPassword)
 
 	if err != nil {
 		return "", err
 	}
-	jwtToken, err := job.CreateJwt(username, os.Getenv("jwt_secret"))
+	jwtToken, err := utils.CreateJwt(user.ID.String(), username, os.Getenv("jwt_secret"))
 	if err != nil {
 		return "", err
 	}
@@ -44,21 +43,21 @@ func (s *AuthServices) Signup(ctx context.Context, username string, password str
 func (s *AuthServices) Signin(ctx context.Context, username string, password string) (string, error) {
 	getUser, err := s.queries.FindUserByName(ctx, username)
 	if err == pgx.ErrNoRows {
-		s.logger.Error("User doesnt exist")
+		slog.Error("User doesnt exist")
 		return "", errors.New("User does not exist")
 	}
 	if err != nil {
-		s.logger.Error("User doesnt exist", slog.Any("error", err))
+		slog.Error("User doesnt exist", slog.Any("error", err))
 		return "", err
 	}
-	err = job.CompareHash(getUser.PasswordHash, password)
+	err = utils.CompareHash(getUser.PasswordHash, password)
 	if err != nil {
-		s.logger.Error("Password not Correct")
+		slog.Error("Password not Correct")
 		return "", err
 	}
-	token, err := job.CreateJwt(getUser.Username, os.Getenv("jwt_secret"))
+	token, err := utils.CreateJwt(getUser.ID.String(), getUser.Username, os.Getenv("jwt_secret"))
 	if err != nil {
-		s.logger.Error("Error creating JWT", slog.Any("error", err))
+		slog.Error("Error creating JWT", slog.Any("error", err))
 		return "", errors.New("Failed to create JWT token")
 	}
 	return token, nil
