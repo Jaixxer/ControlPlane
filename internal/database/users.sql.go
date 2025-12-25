@@ -38,7 +38,7 @@ INSERT INTO users (
     NOW(),
     NOW()
 )
-RETURNING id, username, password_hash, created_at, updated_at, github_id, github_login, installation_id
+RETURNING id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
 `
 
 type CreateUserParams struct {
@@ -54,11 +54,11 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.ID,
 		&i.Username,
 		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.GithubID,
 		&i.GithubLogin,
 		&i.InstallationID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -74,7 +74,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUserByGithubID = `-- name: GetUserByGithubID :one
-SELECT id, username, password_hash, created_at, updated_at, github_id, github_login, installation_id
+SELECT id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
 FROM users
 WHERE github_id = $1
 LIMIT 1
@@ -87,17 +87,17 @@ func (q *Queries) GetUserByGithubID(ctx context.Context, githubID pgtype.Text) (
 		&i.ID,
 		&i.Username,
 		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.GithubID,
 		&i.GithubLogin,
 		&i.InstallationID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, password_hash, created_at, updated_at, github_id, github_login, installation_id
+SELECT id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
 FROM users
 WHERE id = $1
 LIMIT 1
@@ -110,17 +110,17 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.ID,
 		&i.Username,
 		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.GithubID,
 		&i.GithubLogin,
 		&i.InstallationID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, password_hash, created_at, updated_at, github_id, github_login, installation_id
+SELECT id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
 FROM users
 WHERE username = $1
 LIMIT 1
@@ -133,11 +133,11 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.ID,
 		&i.Username,
 		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.GithubID,
 		&i.GithubLogin,
 		&i.InstallationID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -149,7 +149,7 @@ SET
     github_login = $3,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, username, password_hash, created_at, updated_at, github_id, github_login, installation_id
+RETURNING id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
 `
 
 type LinkGithubToUserParams struct {
@@ -165,17 +165,17 @@ func (q *Queries) LinkGithubToUser(ctx context.Context, arg LinkGithubToUserPara
 		&i.ID,
 		&i.Username,
 		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.GithubID,
 		&i.GithubLogin,
 		&i.InstallationID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, password_hash, created_at, updated_at, github_id, github_login, installation_id
+SELECT id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
 FROM users
 ORDER BY created_at DESC
 LIMIT $1 OFFSET $2
@@ -199,11 +199,11 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 			&i.ID,
 			&i.Username,
 			&i.PasswordHash,
-			&i.CreatedAt,
-			&i.UpdatedAt,
 			&i.GithubID,
 			&i.GithubLogin,
 			&i.InstallationID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -215,32 +215,57 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 	return items, nil
 }
 
-const updateUserInstallationID = `-- name: UpdateUserInstallationID :one
+const removeUserInstallationID = `-- name: RemoveUserInstallationID :one
 UPDATE users
 SET
-    installation_id = $2,
+    installation_id = NULL,
     updated_at = NOW()
-WHERE id = $1
-RETURNING id, username, password_hash, created_at, updated_at, github_id, github_login, installation_id
+WHERE github_id = $1
+RETURNING id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
 `
 
-type UpdateUserInstallationIDParams struct {
-	ID             uuid.UUID
-	InstallationID pgtype.Text
-}
-
-func (q *Queries) UpdateUserInstallationID(ctx context.Context, arg UpdateUserInstallationIDParams) (User, error) {
-	row := q.db.QueryRow(ctx, updateUserInstallationID, arg.ID, arg.InstallationID)
+func (q *Queries) RemoveUserInstallationID(ctx context.Context, githubID pgtype.Text) (User, error) {
+	row := q.db.QueryRow(ctx, removeUserInstallationID, githubID)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
 		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.GithubID,
 		&i.GithubLogin,
 		&i.InstallationID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateUserInstallationID = `-- name: UpdateUserInstallationID :one
+UPDATE users
+SET
+    installation_id = $2,
+    updated_at = NOW()
+WHERE github_id = $1
+RETURNING id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
+`
+
+type UpdateUserInstallationIDParams struct {
+	GithubID       pgtype.Text
+	InstallationID pgtype.Text
+}
+
+func (q *Queries) UpdateUserInstallationID(ctx context.Context, arg UpdateUserInstallationIDParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserInstallationID, arg.GithubID, arg.InstallationID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.PasswordHash,
+		&i.GithubID,
+		&i.GithubLogin,
+		&i.InstallationID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -250,7 +275,7 @@ UPDATE users
 SET password_hash = $2,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, username, password_hash, created_at, updated_at, github_id, github_login, installation_id
+RETURNING id, username, password_hash, github_id, github_login, installation_id, created_at, updated_at
 `
 
 type UpdateUserPasswordParams struct {
@@ -265,11 +290,11 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 		&i.ID,
 		&i.Username,
 		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 		&i.GithubID,
 		&i.GithubLogin,
 		&i.InstallationID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

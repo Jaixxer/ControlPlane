@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log"
 	"log/slog"
 	"net/http"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Jaixxer/orchestrator/internal/database"
+	storage "github.com/Jaixxer/orchestrator/internal/database/s3"
 	"github.com/Jaixxer/orchestrator/internal/handler"
 	middleware "github.com/Jaixxer/orchestrator/internal/middlewares"
 	"github.com/Jaixxer/orchestrator/internal/repository"
@@ -25,7 +25,9 @@ var wg sync.WaitGroup
 
 func main() {
 	godotenv.Load()
-	logger := slog.New(slog.NewJSONHandler(log.Writer(), nil))
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
 	slog.SetDefault(logger)
 
 	// Database connection
@@ -50,10 +52,16 @@ func main() {
 
 	// Initialize Redis service
 	redisService := repository.NewRedisService(redisDb)
+	//Initialize S3 connection
+	s3Service, err := storage.ConnectToLocalStack()
+	if err != nil {
+		slog.Error("Failed to connect to S3", slog.String("error", err.Error()))
+		return
+	}
 
 	// Initialize services
 	authService := service.AuthNewService(databaseService)
-	githubService := github.GithubNewService(databaseService, redisService)
+	githubService := github.GithubNewService(databaseService, redisService, s3Service)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RateLimitMiddleware())
@@ -70,9 +78,10 @@ func main() {
 		Addr:    ":8080",
 	}
 	go func() {
-
-		slog.Info("HTTP SERVER STARTED AT 8080")
-		srv.ListenAndServe()
+		slog.Info("=== HTTP SERVER STARTED AT 8080 ===")
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			slog.Error("Server error", slog.String("error", err.Error()))
+		}
 	}()
 
 	shutdown, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)

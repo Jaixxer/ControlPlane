@@ -74,6 +74,16 @@ UPDATE users
 SET
     installation_id = $2,
     updated_at = NOW()
-WHERE id = $1
+WHERE github_id = $1
 RETURNING *;
+
+
+-- name: RemoveUserInstallationID :one
+UPDATE users
+SET
+    installation_id = NULL,
+    updated_at = NOW()
+WHERE github_id = $1
+RETURNING *;
+
 

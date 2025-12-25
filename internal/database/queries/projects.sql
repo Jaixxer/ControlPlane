@@ -18,7 +18,7 @@ LIMIT 1;
 -- name: GetProjectByGithubID :one
 SELECT *
 FROM projects
-WHERE github_id = $1
+WHERE owner_id = $1 AND github_id = $2
 LIMIT 1;
 
 
@@ -40,6 +40,22 @@ LIMIT $1 OFFSET $2;
 UPDATE projects
 SET name = $2,
     repo_url = $3,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+
+-- name: UpdateProjectBranch :one
+UPDATE projects
+SET current_branch = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+
+-- name: UpdateProjectLatestCommit :one
+UPDATE projects
+SET latest_built_commit = $2,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

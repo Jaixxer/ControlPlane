@@ -30,13 +30,13 @@ INSERT INTO projects (
 ) VALUES (
     $1, $2, $3, $4, $5, NOW(), NOW()
 )
-RETURNING id, owner_id, github_id, name, repo_url, created_at, updated_at
+RETURNING id, owner_id, github_id, name, repo_url, current_branch, latest_built_commit, created_at, updated_at
 `
 
 type CreateProjectParams struct {
 	ID       uuid.UUID
 	OwnerID  uuid.UUID
-	GithubID pgtype.Int8
+	GithubID int64
 	Name     string
 	RepoUrl  pgtype.Text
 }
@@ -56,6 +56,8 @@ func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (P
 		&i.GithubID,
 		&i.Name,
 		&i.RepoUrl,
+		&i.CurrentBranch,
+		&i.LatestBuiltCommit,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -73,14 +75,19 @@ func (q *Queries) DeleteProject(ctx context.Context, id uuid.UUID) error {
 }
 
 const getProjectByGithubID = `-- name: GetProjectByGithubID :one
-SELECT id, owner_id, github_id, name, repo_url, created_at, updated_at
+SELECT id, owner_id, github_id, name, repo_url, current_branch, latest_built_commit, created_at, updated_at
 FROM projects
-WHERE github_id = $1
+WHERE owner_id = $1 AND github_id = $2
 LIMIT 1
 `
 
-func (q *Queries) GetProjectByGithubID(ctx context.Context, githubID pgtype.Int8) (Project, error) {
-	row := q.db.QueryRow(ctx, getProjectByGithubID, githubID)
+type GetProjectByGithubIDParams struct {
+	OwnerID  uuid.UUID
+	GithubID int64
+}
+
+func (q *Queries) GetProjectByGithubID(ctx context.Context, arg GetProjectByGithubIDParams) (Project, error) {
+	row := q.db.QueryRow(ctx, getProjectByGithubID, arg.OwnerID, arg.GithubID)
 	var i Project
 	err := row.Scan(
 		&i.ID,
@@ -88,6 +95,8 @@ func (q *Queries) GetProjectByGithubID(ctx context.Context, githubID pgtype.Int8
 		&i.GithubID,
 		&i.Name,
 		&i.RepoUrl,
+		&i.CurrentBranch,
+		&i.LatestBuiltCommit,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -95,7 +104,7 @@ func (q *Queries) GetProjectByGithubID(ctx context.Context, githubID pgtype.Int8
 }
 
 const getProjectByID = `-- name: GetProjectByID :one
-SELECT id, owner_id, github_id, name, repo_url, created_at, updated_at
+SELECT id, owner_id, github_id, name, repo_url, current_branch, latest_built_commit, created_at, updated_at
 FROM projects
 WHERE id = $1
 LIMIT 1
@@ -110,6 +119,8 @@ func (q *Queries) GetProjectByID(ctx context.Context, id uuid.UUID) (Project, er
 		&i.GithubID,
 		&i.Name,
 		&i.RepoUrl,
+		&i.CurrentBranch,
+		&i.LatestBuiltCommit,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -117,7 +128,7 @@ func (q *Queries) GetProjectByID(ctx context.Context, id uuid.UUID) (Project, er
 }
 
 const getProjectsByOwnerID = `-- name: GetProjectsByOwnerID :many
-SELECT id, owner_id, github_id, name, repo_url, created_at, updated_at
+SELECT id, owner_id, github_id, name, repo_url, current_branch, latest_built_commit, created_at, updated_at
 FROM projects
 WHERE owner_id = $1
 ORDER BY created_at DESC
@@ -138,6 +149,8 @@ func (q *Queries) GetProjectsByOwnerID(ctx context.Context, ownerID uuid.UUID) (
 			&i.GithubID,
 			&i.Name,
 			&i.RepoUrl,
+			&i.CurrentBranch,
+			&i.LatestBuiltCommit,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -152,7 +165,7 @@ func (q *Queries) GetProjectsByOwnerID(ctx context.Context, ownerID uuid.UUID) (
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT id, owner_id, github_id, name, repo_url, created_at, updated_at
+SELECT id, owner_id, github_id, name, repo_url, current_branch, latest_built_commit, created_at, updated_at
 FROM projects
 ORDER BY created_at DESC
 LIMIT $1 OFFSET $2
@@ -178,6 +191,8 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 			&i.GithubID,
 			&i.Name,
 			&i.RepoUrl,
+			&i.CurrentBranch,
+			&i.LatestBuiltCommit,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -197,7 +212,7 @@ SET name = $2,
     repo_url = $3,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, owner_id, github_id, name, repo_url, created_at, updated_at
+RETURNING id, owner_id, github_id, name, repo_url, current_branch, latest_built_commit, created_at, updated_at
 `
 
 type UpdateProjectParams struct {
@@ -215,6 +230,68 @@ func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (P
 		&i.GithubID,
 		&i.Name,
 		&i.RepoUrl,
+		&i.CurrentBranch,
+		&i.LatestBuiltCommit,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateProjectBranch = `-- name: UpdateProjectBranch :one
+UPDATE projects
+SET current_branch = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, owner_id, github_id, name, repo_url, current_branch, latest_built_commit, created_at, updated_at
+`
+
+type UpdateProjectBranchParams struct {
+	ID            uuid.UUID
+	CurrentBranch string
+}
+
+func (q *Queries) UpdateProjectBranch(ctx context.Context, arg UpdateProjectBranchParams) (Project, error) {
+	row := q.db.QueryRow(ctx, updateProjectBranch, arg.ID, arg.CurrentBranch)
+	var i Project
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.GithubID,
+		&i.Name,
+		&i.RepoUrl,
+		&i.CurrentBranch,
+		&i.LatestBuiltCommit,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateProjectLatestCommit = `-- name: UpdateProjectLatestCommit :one
+UPDATE projects
+SET latest_built_commit = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, owner_id, github_id, name, repo_url, current_branch, latest_built_commit, created_at, updated_at
+`
+
+type UpdateProjectLatestCommitParams struct {
+	ID                uuid.UUID
+	LatestBuiltCommit pgtype.Text
+}
+
+func (q *Queries) UpdateProjectLatestCommit(ctx context.Context, arg UpdateProjectLatestCommitParams) (Project, error) {
+	row := q.db.QueryRow(ctx, updateProjectLatestCommit, arg.ID, arg.LatestBuiltCommit)
+	var i Project
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.GithubID,
+		&i.Name,
+		&i.RepoUrl,
+		&i.CurrentBranch,
+		&i.LatestBuiltCommit,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

@@ -2,7 +2,7 @@ package repository
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 
 	"github.com/Jaixxer/orchestrator/internal/database"
 	"github.com/google/uuid"
@@ -37,9 +37,12 @@ func (s *DatabaseService) LinkGithubToUser(ctx context.Context, userID uuid.UUID
 	return &user, nil
 }
 
-func (s *DatabaseService) UpdateUserInstallationID(ctx context.Context, userID uuid.UUID, installationID string) (*database.User, error) {
+func (s *DatabaseService) UpdateUserInstallationID(ctx context.Context, githubID string, installationID string) (*database.User, error) {
 	user, err := s.db.UpdateUserInstallationID(ctx, database.UpdateUserInstallationIDParams{
-		ID: userID,
+		GithubID: pgtype.Text{
+			String: githubID,
+			Valid:  true,
+		},
 		InstallationID: pgtype.Text{
 			String: installationID,
 			Valid:  true,
@@ -52,9 +55,9 @@ func (s *DatabaseService) UpdateUserInstallationID(ctx context.Context, userID u
 }
 
 func (s *DatabaseService) CreateUser(ctx context.Context, username string, password string) (*database.User, error) {
-	fmt.Println("Creating user:", username)
 	uuid := uuid.New()
-	fmt.Println("Generated UUID:", uuid)
+	slog.Info("Creating user", slog.String("username", username), slog.String("uuid", uuid.String()))
+
 	row, err := s.db.CreateUser(ctx, database.CreateUserParams{
 		ID:           uuid,
 		Username:     username,
@@ -64,7 +67,6 @@ func (s *DatabaseService) CreateUser(ctx context.Context, username string, passw
 		return nil, err
 	}
 	return &row, nil
-
 }
 
 func (s *DatabaseService) FindUserByName(ctx context.Context, username string) (*database.User, error) {
@@ -77,6 +79,29 @@ func (s *DatabaseService) FindUserByName(ctx context.Context, username string) (
 
 func (s *DatabaseService) GetUserByID(ctx context.Context, userID uuid.UUID) (*database.User, error) {
 	user, err := s.db.GetUserByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (s *DatabaseService) RemoveUserInstallationID(ctx context.Context, githubID string) (*database.User, error) {
+	user, err := s.db.RemoveUserInstallationID(ctx, pgtype.Text{
+		String: githubID,
+		Valid:  true,
+	})
+
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (s *DatabaseService) GetUserByGithubID(ctx context.Context, githubID string) (*database.User, error) {
+	user, err := s.db.GetUserByGithubID(ctx, pgtype.Text{
+		String: githubID,
+		Valid:  true,
+	})
 	if err != nil {
 		return nil, err
 	}

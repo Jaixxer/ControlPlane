@@ -29,22 +29,24 @@ type Job struct {
 }
 
 type Project struct {
-	ID        uuid.UUID
-	OwnerID   uuid.UUID
-	GithubID  pgtype.Int8
-	Name      string
-	RepoUrl   pgtype.Text
-	CreatedAt pgtype.Timestamp
-	UpdatedAt pgtype.Timestamp
+	ID                uuid.UUID
+	OwnerID           uuid.UUID
+	GithubID          int64
+	Name              string
+	RepoUrl           pgtype.Text
+	CurrentBranch     string
+	LatestBuiltCommit pgtype.Text
+	CreatedAt         pgtype.Timestamp
+	UpdatedAt         pgtype.Timestamp
 }
 
 type User struct {
 	ID             uuid.UUID
 	Username       string
 	PasswordHash   string
-	CreatedAt      pgtype.Timestamp
-	UpdatedAt      pgtype.Timestamp
 	GithubID       pgtype.Text
 	GithubLogin    pgtype.Text
 	InstallationID pgtype.Text
+	CreatedAt      pgtype.Timestamp
+	UpdatedAt      pgtype.Timestamp
 }

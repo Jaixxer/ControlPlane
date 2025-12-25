@@ -22,43 +22,48 @@ func AuthNewService(queries *repository.DatabaseService) *AuthServices {
 }
 
 func (s *AuthServices) Signup(ctx context.Context, username string, password string) (string, error) {
-
 	hashPassword, err := utils.HashPassword(password)
 	if err != nil {
-		slog.Error("Error hashing password", slog.Any("error", err))
-		return "", errors.New("Unexpected error occured")
+		slog.Error("Failed to hash password", slog.String("username", username), slog.Any("error", err))
+		return "", errors.New("unexpected error occurred")
 	}
-	user, err := s.queries.CreateUser(ctx, username, hashPassword)
 
+	user, err := s.queries.CreateUser(ctx, username, hashPassword)
 	if err != nil {
+		slog.Error("Failed to create user", slog.String("username", username), slog.String("error", err.Error()))
 		return "", err
 	}
+
 	jwtToken, err := utils.CreateJwt(user.ID.String(), username, os.Getenv("jwt_secret"))
 	if err != nil {
+		slog.Error("Failed to create JWT token", slog.String("username", username), slog.Any("error", err))
 		return "", err
 	}
-	return jwtToken, nil
 
+	return jwtToken, nil
 }
 func (s *AuthServices) Signin(ctx context.Context, username string, password string) (string, error) {
 	getUser, err := s.queries.FindUserByName(ctx, username)
 	if err == pgx.ErrNoRows {
-		slog.Error("User doesnt exist")
-		return "", errors.New("User does not exist")
+		slog.Warn("Signin attempt for non-existent user", slog.String("username", username))
+		return "", errors.New("user does not exist")
 	}
 	if err != nil {
-		slog.Error("User doesnt exist", slog.Any("error", err))
+		slog.Error("Failed to fetch user", slog.String("username", username), slog.Any("error", err))
 		return "", err
 	}
+
 	err = utils.CompareHash(getUser.PasswordHash, password)
 	if err != nil {
-		slog.Error("Password not Correct")
-		return "", err
+		slog.Warn("Invalid password attempt", slog.String("username", username))
+		return "", errors.New("invalid credentials")
 	}
+
 	token, err := utils.CreateJwt(getUser.ID.String(), getUser.Username, os.Getenv("jwt_secret"))
 	if err != nil {
-		slog.Error("Error creating JWT", slog.Any("error", err))
-		return "", errors.New("Failed to create JWT token")
+		slog.Error("Failed to create JWT token", slog.String("username", username), slog.Any("error", err))
+		return "", errors.New("failed to create JWT token")
 	}
+
 	return token, nil
 }
